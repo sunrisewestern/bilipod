@@ -144,8 +144,12 @@ async def download_url(
                 if out.exists():
                     out.unlink()
 
+                # Bilibili's CDN rejects media requests without a Range header
+                # (HTTP 567); an open-ended range returns the whole file as 206.
                 async with session.get(
-                    url, headers=HEADERS, timeout=DOWNLOAD_TIMEOUT
+                    url,
+                    headers={**HEADERS, "Range": "bytes=0-"},
+                    timeout=DOWNLOAD_TIMEOUT,
                 ) as resp:
                     resp.raise_for_status()
                     length = int(resp.headers.get("content-length", 0))
@@ -174,7 +178,7 @@ async def download_url(
                 error = e
                 cause = None
             except aiohttp.ClientResponseError as e:
-                error = DownloadError("HTTP error", url, process, length)
+                error = DownloadError(f"HTTP {e.status} error", url, process, length)
                 cause = e
             except aiohttp.ClientConnectorError as e:
                 error = DownloadError("Connection error", url, process, length)
