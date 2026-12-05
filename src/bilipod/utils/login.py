@@ -10,6 +10,8 @@ from typing import Callable, Literal, Optional
 from urllib.parse import parse_qs, urlparse
 
 from bilibili_api import Credential, Geetest, GeetestType, login_v2, user
+
+from .parse_netscape import update_netscape_cookies
 from bilibili_api.exceptions import GeetestException
 from bilibili_api.utils.geetest import ServerThread
 
@@ -527,7 +529,9 @@ async def get_credential(config: BiliPodConfig) -> Credential:
     return credential
 
 
-async def update_credential(credential: Credential):
+async def update_credential(
+    credential: Credential, cookie_file_path: Optional[str] = None
+):
     validation = await credential.check_valid()
     if not validation:
         logger.error("Credential is outdated. Please check your token.")
@@ -541,9 +545,44 @@ async def update_credential(credential: Credential):
         except Exception as e:
             logger.error(f"Failed to update token: {e}")
             sys.exit()
+        persist_credential(credential, cookie_file_path)
 
     else:
         logger.debug("No need to update token")
+
+
+def persist_credential(
+    credential: Credential, cookie_file_path: Optional[str]
+) -> bool:
+    """Write a refreshed credential back to the cookie file.
+
+    Each refresh invalidates the previous token, so without this the stored
+    credential stops working and the next restart fails to log in.
+    """
+    if not cookie_file_path:
+        logger.warning(
+            "Token refreshed, but token.cookie_file_path is not set, so the new "
+            "token is only kept in memory. Restarting Bilipod will need a fresh "
+            "login."
+        )
+        return False
+
+    try:
+        update_netscape_cookies(
+            cookie_file_path,
+            {
+                "SESSDATA": credential.sessdata,
+                "bili_jct": credential.bili_jct,
+                "DedeUserID": credential.dedeuserid,
+                "ac_time_value": credential.ac_time_value,
+            },
+        )
+    except Exception as e:
+        logger.error(f"Failed to save refreshed token to {cookie_file_path}: {e}")
+        return False
+
+    logger.info(f"Saved refreshed token to {cookie_file_path}")
+    return True
 
 
 async def _complete_geetest_challenge(

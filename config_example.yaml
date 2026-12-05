@@ -35,7 +35,10 @@ token:
   dedeuserid:
   sessdata:
   ac_time_value: # optional
-  cookie_file_path: # optional, use this if you want to use exported Netscape cookies
+  # Optional, use this if you want to use exported Netscape cookies.
+  # Refreshed tokens (including ac_time_value) are saved back to this file, so
+  # it must be writable. An ac_time_value saved here overrides the one above.
+  cookie_file_path:
 
 login:
   # Optional. Login method: password, sms, or qrcode. If unset, Bilipod chooses from the fields below or asks at startup.

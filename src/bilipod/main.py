@@ -112,7 +112,12 @@ async def run_service(config: BiliPodConfig, db_path: str, config_path: str):
         schedule_pod_update(pod=pod, pod_tbl=pod_tbl, credential=credential)
 
     # update token every 6 hours
-    schedule_job(update_interval="6h", job=update_credential, credential=credential)
+    schedule_job(
+        update_interval="6h",
+        job=update_credential,
+        credential=credential,
+        cookie_file_path=config.token.cookie_file_path if config.token else None,
+    )
 
     asyncio.create_task(
         watch_feed_config_changes(
