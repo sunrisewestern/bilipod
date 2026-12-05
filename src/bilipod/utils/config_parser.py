@@ -57,6 +57,7 @@ class TokenConfig:
     dedeuserid: str | int
     sessdata: str
     ac_time_value: str
+    cookie_file_path: Optional[str] = None
 
 
 @dataclass
@@ -183,6 +184,11 @@ class BiliPodConfig:
                     dedeuserid=token_data["dedeuserid"],
                     sessdata=token_data["sessdata"],
                     ac_time_value=token_data.get("ac_time_value", ""),
+                    cookie_file_path=(
+                        str(token_data["cookie_file_path"])
+                        if _has_config_value(token_data.get("cookie_file_path"))
+                        else None
+                    ),
                 )
 
         # Parse and create login_config
