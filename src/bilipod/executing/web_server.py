@@ -5,6 +5,7 @@ import socketserver
 import ssl
 from pathlib import Path
 from socketserver import ThreadingMixIn
+from typing import Optional
 from urllib.parse import urlparse
 
 import jinja2
@@ -14,6 +15,8 @@ from ..utils.bp_log import Logger
 from ..utils.url import join_url, sanitize_url
 
 logger = Logger().get_logger()
+
+STATIC_DIR = Path(__file__).parent.parent.resolve() / "web" / "static"
 
 
 class ThreadedHTTPServer(ThreadingMixIn, socketserver.TCPServer):
@@ -36,13 +39,25 @@ def _build_base_url(server_config, server_address=None) -> str:
     return sanitize_url(f"{scheme}://{host}:{port}")
 
 
+def _resolve_within(base_dir: Path, relative_path: str) -> Optional[Path]:
+    """Resolve relative_path under base_dir, or None if it would leave base_dir.
+
+    Request paths can carry ".." segments (browsers normalize them, raw HTTP
+    clients do not), so a path is only served once its resolved location is
+    known to stay inside the directory it is served from.
+    """
+    base_dir = Path(base_dir).resolve()
+    candidate = (base_dir / relative_path.lstrip("/")).resolve()
+    if candidate != base_dir and base_dir not in candidate.parents:
+        return None
+    return candidate
+
+
 def run_web_server(server_config, data_dir: Path):
     # Set up the Jinja2 environment to load templates from the 'web' folder
     # Assuming index.html is directly in the 'web' folder,
     # and 'static' subfolder is for other assets.
-    template_loader = jinja2.FileSystemLoader(
-        Path(__file__).parent.parent.resolve() / "web" / "static"
-    )
+    template_loader = jinja2.FileSystemLoader(STATIC_DIR)
     jinja_env = jinja2.Environment(loader=template_loader)
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -96,8 +111,11 @@ def run_web_server(server_config, data_dir: Path):
             elif request_path.endswith(".xml"):
                 # Serve other XML files directly from the data directory
                 xml_file_name = request_path.lstrip("/")
-                xml_path = Path(data_dir) / xml_file_name
-                if xml_path.is_file():
+                xml_path = _resolve_within(data_dir, xml_file_name)
+                if xml_path is None:
+                    logger.warning(f"Rejected XML path outside data dir: {request_path}")
+                    self.send_error(404, f"{xml_file_name} not found")
+                elif xml_path.is_file():
                     try:
                         with open(xml_path, "rb") as f:
                             self.send_response(200)
@@ -113,13 +131,11 @@ def run_web_server(server_config, data_dir: Path):
                 else:
                     logger.warning(f"XML file not found: {xml_path}")
                     self.send_error(404, f"{xml_file_name} not found")
-            elif request_path.startswith("/static"):
-                static_file_path = (
-                    Path(__file__).parent.parent.resolve()
-                    / "web"
-                    / request_path.lstrip("/")
+            elif request_path.startswith("/static/"):
+                static_file_path = _resolve_within(
+                    STATIC_DIR, request_path[len("/static/") :]
                 )
-                if static_file_path.is_file():
+                if static_file_path is not None and static_file_path.is_file():
                     self.send_response(200)
                     mimetype, _ = mimetypes.guess_type(static_file_path)
                     self.send_header(
@@ -129,7 +145,7 @@ def run_web_server(server_config, data_dir: Path):
                     with open(static_file_path, "rb") as f:
                         self.wfile.write(f.read())
                 else:
-                    logger.warning(f"Static asset not found: {static_file_path}")
+                    logger.warning(f"Static asset not found: {request_path}")
                     self.send_error(404, "Static asset not found")
             else:
                 # For all other paths, fall back to serving files from data_dir

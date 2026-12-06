@@ -104,9 +104,10 @@ async def download_episodes(
 
     # Optionally handle the failed downloads after all retries
     if current_to_download:
+        failed_bvids = ", ".join(episode.bvid for episode in current_to_download)
         logger.error(
-            "Episodes failed to download after all retries:",
-            [episode.bvid for episode in current_to_download],
+            f"{len(current_to_download)} episodes failed to download after all "
+            f"retries: {failed_bvids}"
         )
         logger.info(
             f" {len(episode_list) - len(current_to_download)} episodes downloaded successfully."

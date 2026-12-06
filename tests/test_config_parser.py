@@ -139,3 +139,30 @@ feeds:
     assert list(feeds) == ["feed1"]
     assert feeds["feed1"].uid == 123
     assert feeds["feed1"].update_period == "5m"
+
+
+def test_keep_last_is_still_accepted_but_reported_as_deprecated(tmp_path):
+    from src.bilipod.utils.config_parser import warn_deprecated_feed_options
+
+    config_data = {
+        "feeds": {
+            "with_keep_last": {"uid": 1, "keep_last": 3},
+            "without_keep_last": {"uid": 2},
+            "empty": None,
+        }
+    }
+
+    assert warn_deprecated_feed_options(config_data) == ["with_keep_last"]
+
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text(
+        """
+feeds:
+  with_keep_last:
+    uid: 1
+    keep_last: 3
+""",
+        encoding="utf-8",
+    )
+    feeds = load_feed_configs(str(config_file))
+    assert feeds["with_keep_last"].keep_last == 3

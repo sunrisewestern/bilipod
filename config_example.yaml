@@ -87,6 +87,8 @@ feeds:
     # Example favorite-list URL: https://space.bilibili.com/175404123/favlist?fid=718927623
 
     # The number of episodes to query each update (keep in mind, that this might cause IP ban), default 10
+    # This is also how many episodes are kept: files of episodes that drop out of the latest page_size are deleted.
+    # (The old keep_last option is deprecated and has no effect.)
     page_size: 5
 
     # How often query for updates, examples: "60m", "4h", "2h45m", default "12h"
@@ -100,9 +102,6 @@ feeds:
 
     # Optionally include this feed in OPML file (default value: true)
     opml: True
-
-    # Whether to cleanup old episodes.Default keep last 10 episodes if true. (order desc by PubDate)
-    keep_last: 10 # the number of episodes to keep or "None" to keep all , default 10
 
     # Optional keywords
     keyword: # Name match to serch for. If set, then only download matching episodes. e.g. "硬核狠人"; Not working with playlist; Sort is not supported with keyword
@@ -133,16 +132,24 @@ feeds:
     format: audio
     quality: low
     opml: True
-    keep_last: 10
     private_feed: True
     title: "Favorite List Example"
     description: "Example feed generated from a Bilibili favorite list"
 
 
-# Optional log config. If not specified logs to the stdout
+# Log config. Keep this section: without it (or without a filename) nothing is logged,
+# not even to the console. With a filename, logs go to that file and to stdout.
 log:
   filename : "/app/logs/bilipod.log"
-  max_size : 50 # MB
-  max_age : 30 # days
-  compress : true
-  debug : false
+
+  # When to start a new log file. Write the unit: "50 MB", "500 KB", "1 GB",
+  # or a time such as "1 day", "1 week", "00:00" (every midnight).
+  # A plain number means BYTES: `max_size: 50` starts a new file every 50 bytes, i.e. on every line.
+  max_size : "50 MB"
+
+  # How long to keep old log files. Write the unit: "30 days", "2 weeks", "1 month".
+  # A plain number means a FILE COUNT: `max_age: 30` keeps the 30 newest files, whatever their age.
+  max_age : "30 days"
+
+  compress : true # zip old log files
+  debug : false # true also logs debug messages
