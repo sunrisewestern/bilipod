@@ -1,6 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 from unittest.mock import MagicMock
 
 from feedgen.feed import FeedGenerator
@@ -72,18 +73,18 @@ class TestGenerateFeedXML(unittest.TestCase):
         self.episode_tbl.search.return_value = self.episode_data
 
     def test_generate_feed_xml(self):
-        # Mocking the file writing and RSS generation
-        FeedGenerator.rss_str = MagicMock(return_value="<rss></rss>")
-        FeedGenerator.rss_file = MagicMock()
+        # Patch on the class only for this test, so later tests still write files.
+        with mock.patch.object(
+            FeedGenerator, "rss_str", return_value="<rss></rss>"
+        ), mock.patch.object(FeedGenerator, "rss_file") as rss_file:
+            self.pod.to_dict()
+            generate_feed_xml(self.pod, self.episode_tbl)
 
-        self.pod.to_dict()
-        generate_feed_xml(self.pod, self.episode_tbl)
-
-        # Check if rss_file was called correctly
-        FeedGenerator.rss_file.assert_called_with(
-            filename="/path/to/data/test.xml",
-            pretty=True,
-        )
+            # Check if rss_file was called correctly
+            rss_file.assert_called_with(
+                filename="/path/to/data/test.xml",
+                pretty=True,
+            )
 
         # Check if the correct number of episodes were processed
         self.assertEqual(len(self.episode_data), 1)
