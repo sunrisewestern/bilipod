@@ -137,10 +137,19 @@ feeds:
     description: "Example feed generated from a Bilibili favorite list"
 
 
-# Optional log config. If not specified logs to the stdout
+# Log config. Keep this section: without it (or without a filename) nothing is logged,
+# not even to the console. With a filename, logs go to that file and to stdout.
 log:
   filename : "/app/logs/bilipod.log"
-  max_size : 50 # MB
-  max_age : 30 # days
-  compress : true
-  debug : false
+
+  # When to start a new log file. Write the unit: "50 MB", "500 KB", "1 GB",
+  # or a time such as "1 day", "1 week", "00:00" (every midnight).
+  # A plain number means BYTES: `max_size: 50` starts a new file every 50 bytes, i.e. on every line.
+  max_size : "50 MB"
+
+  # How long to keep old log files. Write the unit: "30 days", "2 weeks", "1 month".
+  # A plain number means a FILE COUNT: `max_age: 30` keeps the 30 newest files, whatever their age.
+  max_age : "30 days"
+
+  compress : true # zip old log files
+  debug : false # true also logs debug messages
