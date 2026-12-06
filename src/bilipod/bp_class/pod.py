@@ -32,7 +32,7 @@ class Pod:
         playlist_sort: Sorting order of the playlist ('asc' or 'desc').
         quality: Quality of the podcast ('low' or 'high').
         opml: Whether the podcast is an OPML podcast.
-        keep_last: Number of episodes to keep.
+        keep_last: Deprecated, unused; page_size sets how many episodes are kept.
         private_feed: Whether the podcast is a private feed.
         endorse: Endorsement information ('triple' or a list of strings).
         keyword: Keyword associated with the podcast.

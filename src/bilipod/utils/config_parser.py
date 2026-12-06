@@ -5,6 +5,7 @@ from typing import Any, Dict, Literal, Optional, Sequence, Union
 
 import yaml
 
+from .bp_log import Logger
 from .parse_netscape import parse_netscape_cookies
 
 ENV_VAR_PATTERN = re.compile(r"\$env\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -89,6 +90,8 @@ class FeedConfig:
     playlist_sort: str = "desc"
     quality: str = "low"
     opml: bool = True
+    # Deprecated: not used. page_size alone sets how many episodes are kept,
+    # on disk and in the feed. Still accepted so existing configs load.
     keep_last: int = 10
     private_feed: bool = False
     endorse: Union[Literal["triple"], Sequence[str], None] = None
@@ -218,6 +221,8 @@ class BiliPodConfig:
         log_data = config_data.get("log", None)
         log_config = LogConfig(**log_data) if log_data else None
 
+        warn_deprecated_feed_options(config_data)
+
         return BiliPodConfig(
             server=server_config,
             storage=storage_config,
@@ -233,6 +238,23 @@ def parse_feed_configs(config_data: dict) -> Dict[str, FeedConfig]:
     return {
         feed_id: FeedConfig(**(feed or {})) for feed_id, feed in feeds_data.items()
     }
+
+
+def warn_deprecated_feed_options(config_data: dict) -> list[str]:
+    """Warn about feeds that set keep_last, which has no effect."""
+    feeds_data = config_data.get("feeds", {}) or {}
+    feed_ids = [
+        feed_id
+        for feed_id, feed in feeds_data.items()
+        if isinstance(feed, dict) and "keep_last" in feed
+    ]
+    if feed_ids:
+        Logger().get_logger().warning(
+            "Config option 'keep_last' is deprecated and has no effect "
+            f"(set in feeds: {', '.join(feed_ids)}). "
+            "Use 'page_size' to control how many episodes are kept."
+        )
+    return feed_ids
 
 
 def load_feed_configs(config_file: str) -> Dict[str, FeedConfig]:
