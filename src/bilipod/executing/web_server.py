@@ -18,6 +18,9 @@ logger = Logger().get_logger()
 
 class ThreadedHTTPServer(ThreadingMixIn, socketserver.TCPServer):
     """Handle requests in a separate thread."""
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 64
 
 
 def _build_base_url(server_config, server_address=None) -> str:
@@ -50,6 +53,10 @@ def run_web_server(server_config, data_dir: Path):
             # The directory is set to data_dir to serve assets and listed files
             super().__init__(*args, directory=str(data_dir), **kwargs)
 
+        def end_headers(self):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            super().end_headers()
+
         def do_GET(self):
             request_path = urlparse(self.path).path
             if request_path == "/" or request_path == "/index.html":
@@ -57,13 +64,14 @@ def run_web_server(server_config, data_dir: Path):
                     template = jinja_env.get_template("index.html")
                     base_url = _build_base_url(server_config)
 
-                    output = template.render(base_url=base_url)
+                    output = template.render(base_url=base_url).encode("utf-8")
 
                     self.send_response(200)
                     self.send_header("Content-type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(output)))
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
-                    self.wfile.write(output.encode("utf-8"))
+                    self.wfile.write(output)
                 except Exception as e:
                     logger.error(f"Error serving index.html: {e}")
                     self.send_error(500, "Error serving index.html")
@@ -81,13 +89,15 @@ def run_web_server(server_config, data_dir: Path):
                 if opml_path.is_file():
                     try:
                         with open(opml_path, "rb") as f:
-                            self.send_response(200)
-                            self.send_header(
-                                "Content-type", "application/xml; charset=utf-8"
-                            )
-                            self.send_header("Cache-Control", "no-store")
-                            self.end_headers()
-                            self.wfile.write(f.read())
+                            body = f.read()
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-type", "application/xml; charset=utf-8"
+                        )
+                        self.send_header("Content-Length", str(len(body)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(body)
                     except Exception as e:
                         logger.error(f"Error serving podcast.opml: {e}")
                         self.send_error(500, "Error serving opml.xml")
@@ -100,13 +110,15 @@ def run_web_server(server_config, data_dir: Path):
                 if xml_path.is_file():
                     try:
                         with open(xml_path, "rb") as f:
-                            self.send_response(200)
-                            self.send_header(
-                                "Content-type", "application/xml; charset=utf-8"
-                            )
-                            self.send_header("Cache-Control", "no-store")
-                            self.end_headers()
-                            self.wfile.write(f.read())
+                            body = f.read()
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-type", "application/xml; charset=utf-8"
+                        )
+                        self.send_header("Content-Length", str(len(body)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(body)
                     except Exception as e:
                         logger.error(f"Error serving {xml_file_name}: {e}")
                         self.send_error(500, f"Error serving {xml_file_name}")
@@ -120,14 +132,20 @@ def run_web_server(server_config, data_dir: Path):
                     / request_path.lstrip("/")
                 )
                 if static_file_path.is_file():
-                    self.send_response(200)
                     mimetype, _ = mimetypes.guess_type(static_file_path)
-                    self.send_header(
-                        "Content-type", mimetype or "application/octet-stream"
-                    )
-                    self.end_headers()
-                    with open(static_file_path, "rb") as f:
-                        self.wfile.write(f.read())
+                    try:
+                        with open(static_file_path, "rb") as f:
+                            body = f.read()
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-type", mimetype or "application/octet-stream"
+                        )
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                    except Exception as e:
+                        logger.error(f"Error serving static file: {e}")
+                        self.send_error(500, "Error serving static file")
                 else:
                     logger.warning(f"Static asset not found: {static_file_path}")
                     self.send_error(404, "Static asset not found")
