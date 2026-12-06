@@ -93,14 +93,22 @@ async def run_service(config: BiliPodConfig, db_path: str, config_path: str):
         media_dir.mkdir(parents=True, exist_ok=True)
 
     # initialize pod and episodes
-    await data_initialize(
-        config=config,
-        pod_tbl=pod_tbl,
-        episode_tbl=episode_tbl,
-        credential=credential,
-    )
-
-    logger.info("Finished initializing...")
+    try:
+        await data_initialize(
+            config=config,
+            pod_tbl=pod_tbl,
+            episode_tbl=episode_tbl,
+            credential=credential,
+        )
+        logger.info("Finished initializing...")
+    except Exception as e:
+        # Keep serving the already downloaded media/RSS when the upstream API
+        # is unreachable (e.g. DNS not ready yet in the container). The
+        # scheduler retries the update later.
+        logger.error(
+            f"Initialization failed ({type(e).__name__}: {e}). "
+            "Starting with cached data; scheduled updates will retry."
+        )
 
     # create task to update episodes when pod is updated
     asyncio.create_task(update_episodes(pod_tbl, episode_tbl, credential))
